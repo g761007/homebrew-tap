@@ -10,9 +10,11 @@ class Xscaffold < Formula
 
   def install
     bin.install "xscaffold"
+    generate_completions_from_executable(bin/"xscaffold", "--generate-completion-script")
   end
 
   test do
     assert_equal version.to_s, shell_output("#{bin}/xscaffold --version").strip
+    assert_match "xscaffold", (bash_completion/"xscaffold").read
   end
 end
