@@ -1,8 +1,8 @@
 class Xscaffold < Formula
   desc "Create a new Xcode project reproducibly, from one configuration file"
   homepage "https://github.com/g761007/xcode-project-scaffold"
-  url "https://github.com/g761007/xcode-project-scaffold/releases/download/v0.6.1/xscaffold-v0.6.1-macos-universal.tar.gz"
-  sha256 "54d3f6167431fd8bf4489820a78280f7e80a34fcee8658f8dc18564c84afef96"
+  url "https://github.com/g761007/xcode-project-scaffold/releases/download/v0.7.0/xscaffold-v0.7.0-macos-universal.tar.gz"
+  sha256 "169a95c04e643c0351bea8653423d6836a36c58c54e88991940ea6a0cd16e966"
   license "MIT"
 
   depends_on "xcodegen"
