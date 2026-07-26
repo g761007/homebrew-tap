@@ -92,17 +92,27 @@ jobs:
       # formula that cannot install never reaches anyone. `brew test` runs the
       # formula's own block, which asserts the reported version and that the
       # completions were installed.
+      #
+      # Installed through the tap rather than from the file: Homebrew refuses a
+      # formula given as a path ("Homebrew requires formulae to be in a tap"),
+      # so the rewritten checkout is placed where a tap lives and installed by
+      # the name a user would type. That makes this the same command the README
+      # gives out, which is the one worth proving.
       - name: The formula installs, and reports the version it claims
         if: steps.check.outputs.changed == 'true'
         env:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           set -euo pipefail
-          brew install --formula ./Formula/xscaffold.rb
+          taps="$(brew --repository)/Library/Taps/g761007"
+          mkdir -p "$taps"
+          cp -R "$GITHUB_WORKSPACE" "$taps/homebrew-tap"
+
+          brew install g761007/tap/xscaffold
           reported="$(xscaffold --version)"
           echo "formula $VERSION, binary $reported"
           test "$reported" = "$VERSION"
-          brew test xscaffold
+          brew test g761007/tap/xscaffold
 
       - name: Commit
         if: steps.check.outputs.changed == 'true'
