@@ -10,26 +10,29 @@ The formula depends on `xcodegen`, which xscaffold runs at generation time.
 CocoaPods is deliberately not a dependency — only configurations that choose it
 need it, and `xscaffold doctor` says so when they do.
 
-## Bumping the formula for a release
+## Bumping the formula
 
-Each release of xscaffold ships
-`xscaffold-<tag>-macos-universal.tar.gz` and a `.sha256` next to it. To point
-the formula at a new release:
+Nothing to do. [`.github/workflows/bump.yml`](.github/workflows/bump.yml) checks
+hourly for a new release of xscaffold and commits the bump itself.
 
-1. In `Formula/xscaffold.rb`, update the `url` to the new tag.
-2. Replace `sha256` with the value from the release's `.sha256` asset:
+It runs here rather than in the release workflow over in the tool's repository
+because a workflow's built-in token can only write to its own repository —
+pushing this formula from there would need a cross-repository personal access
+token to create and rotate. Polling from this side needs no secret: reading a
+public repository's releases is unauthenticated, and the token that commits is
+this repository's own.
 
-   ```bash
-   curl -sL https://github.com/g761007/xcode-project-scaffold/releases/download/vX.Y.Z/xscaffold-vX.Y.Z-macos-universal.tar.gz.sha256
-   ```
+Two things it does that the manual steps left to whoever was doing them:
 
-3. Verify locally, then push:
+- **Release candidates are skipped.** It reads GitHub's `releases/latest`, which
+  is defined to ignore pre-releases, so a `v1.0.0-rc.1` never reaches
+  `brew install`.
+- **The formula is installed before the bump is committed.** `brew install`
+  from the rewritten file, then `xscaffold --version` against the version the
+  formula claims, then `brew test`. A formula that cannot install never reaches
+  anyone.
 
-   ```bash
-   brew reinstall --build-from-source Formula/xscaffold.rb 2>/dev/null || brew reinstall g761007/tap/xscaffold
-   xscaffold --version   # must print X.Y.Z
-   brew test g761007/tap/xscaffold
-   ```
-
-Automating this from the release workflow needs a cross-repository token; until
-that exists, the bump is these three steps.
+To bump immediately instead of waiting for the hour, run the workflow from the
+Actions tab (`workflow_dispatch`). If it ever needs doing by hand:
+`url` and `sha256` in `Formula/xscaffold.rb` are the only two lines, and the
+checksum is the release's own `.sha256` asset.

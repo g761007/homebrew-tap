@@ -1,0 +1,116 @@
+name: Bump xscaffold
+
+# The formula used to be updated by hand after every release, which is the one
+# step of releasing that could be forgotten — and forgetting it fails silently:
+# nothing breaks, `brew install` just keeps handing out the previous version,
+# which is the install path the README leads with.
+#
+# The bump runs here rather than in the release workflow over in
+# xcode-project-scaffold on purpose. A workflow's built-in token can only write
+# to its own repository, so pushing this formula from there would mean creating
+# and rotating a cross-repository personal access token. Polling from this side
+# needs no secret at all: reading a public repository's releases is
+# unauthenticated, and the token that commits is this repository's own.
+on:
+  schedule:
+    # Not on the hour: GitHub's scheduler is busiest then, and a bump that is
+    # twenty minutes late costs nothing.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    name: Bump to the latest release
+    # macOS because the formula is verified by installing it below, and it
+    # declares `depends_on :macos`. Whichever image is current: nothing here
+    # depends on the version, and a pinned one would need bumping too.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # `/releases/latest` is defined to skip pre-releases and drafts, so a
+      # `v1.0.0-rc.1` never reaches `brew install`. That is the behaviour a
+      # release candidate needs, and it comes from the endpoint rather than
+      # from a rule this workflow has to remember.
+      - name: Find the latest release, and whether it is new
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/g761007/xcode-project-scaffold/releases/latest --jq .tag_name)"
+          version="${tag#v}"
+          current="$(sed -n 's|.*/releases/download/v\([^/]*\)/.*|\1|p' Formula/xscaffold.rb | head -1)"
+
+          echo "latest $version, formula has $current"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if [ "$version" = "$current" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The checksum comes from the release's own `.sha256`, which the release
+      # workflow produced beside the archive it hashed. `curl -f` so that a
+      # missing asset fails here instead of writing an HTML error page into the
+      # formula as a checksum, and the shape is checked as well: 64 hex digits
+      # or nothing gets committed.
+      - name: Rewrite the formula
+        if: steps.check.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/g761007/xcode-project-scaffold/releases/download/$TAG"
+          archive="xscaffold-$TAG-macos-universal.tar.gz"
+          sha="$(curl -fsSL "$base/$archive.sha256" | awk '{print $1}')"
+
+          if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::'$sha' is not a sha256" >&2
+            exit 1
+          fi
+
+          /usr/bin/sed -i '' \
+            -e "s|url \".*\"|url \"$base/$archive\"|" \
+            -e "s|sha256 \".*\"|sha256 \"$sha\"|" \
+            Formula/xscaffold.rb
+
+          if git diff --quiet -- Formula/xscaffold.rb; then
+            echo "::error::the formula did not change" >&2
+            exit 1
+          fi
+
+          git diff -- Formula/xscaffold.rb
+
+      # The release ritual asked a human to install the tap and check the
+      # version afterwards. Doing it before the commit is strictly better: a
+      # formula that cannot install never reaches anyone. `brew test` runs the
+      # formula's own block, which asserts the reported version and that the
+      # completions were installed.
+      - name: The formula installs, and reports the version it claims
+        if: steps.check.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          brew install --formula ./Formula/xscaffold.rb
+          reported="$(xscaffold --version)"
+          echo "formula $VERSION, binary $reported"
+          test "$reported" = "$VERSION"
+          brew test xscaffold
+
+      - name: Commit
+        if: steps.check.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump xscaffold to $TAG" -- Formula/xscaffold.rb
+          git push
