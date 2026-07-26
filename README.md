@@ -36,3 +36,15 @@ To bump immediately instead of waiting for the hour, run the workflow from the
 Actions tab (`workflow_dispatch`). If it ever needs doing by hand:
 `url` and `sha256` in `Formula/xscaffold.rb` are the only two lines, and the
 checksum is the release's own `.sha256` asset.
+
+### The one way this can go quiet
+
+GitHub disables a scheduled workflow in a public repository after **60 days
+with no repository activity**. Each bump is a commit, so a release every couple
+of months keeps the schedule alive on its own — but a gap longer than that
+switches it off, and the symptom is the same silent one this workflow exists to
+remove: `brew install` quietly keeps handing out the old version.
+
+If a release has shipped and the formula has not moved, check the Actions tab
+first. Re-enabling is a button there, and `workflow_dispatch` does the bump
+straight away.
