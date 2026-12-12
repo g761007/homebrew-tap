@@ -10,6 +10,8 @@ The formula depends on `xcodegen`, which xscaffold runs at generation time.
 CocoaPods is deliberately not a dependency — only configurations that choose it
 need it, and `xscaffold doctor` says so when they do.
 
+It also has the cask for [Trident](https://github.com/g761007/trident-ios), a Mac app that installs Xcode builds on several iPhones and iPads at once: `brew install --cask g761007/tap/trident-ios`
+
 ## Bumping the formula
 
 Nothing to do. [`.github/workflows/bump.yml`](.github/workflows/bump.yml) checks
