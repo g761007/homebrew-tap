@@ -1,6 +1,6 @@
 cask "trident-ios" do
-  version "1.4.0"
-  sha256 "0b5dfc0810ce5ee9c5985afa66817c5b6c6299a184fb0d4e087e92bd65fb6db8"
+  version "1.4.1"
+  sha256 "aaa2fae4d8b05a5506ef0bf36f37179353c6fd744643506155189a6ffec0c143"
 
   url "https://github.com/g761007/trident-ios/releases/download/v#{version}/Trident-#{version}.zip"
   name "Trident"
